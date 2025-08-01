@@ -1,88 +1,211 @@
-# React Hook Package Template
+# Tiny Parser
 
-- Build with [tsup](https://tsup.egoist.dev/)
-- Publish to npm with github actions
+[![npm version](https://img.shields.io/npm/v/@domeadev/tiny-parser.svg)](https://www.npmjs.com/package/@domeadev/tiny-parser)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Prepare
+A lightweight, flexible tokenizer/parser library for JavaScript and TypeScript that makes it easy to parse text into meaningful tokens.
 
-Update package.json with your package `name`, `description`, `keywords`, `author`, `repository`, etc.
+## Installation
 
-For example:
+### npm
 
-- package name: `react-use-my-hook`
-- description: `A react hook package`
-- keywords: `["react", "hook", "your-keyword"]`
-- author: `John`
-- repository: `https://github.com/john/react-use-my-hook.git`
+```bash
+npm install @domeadev/tiny-parser
+```
 
-```diff
-  {
---  "name": "package-name",
-++  "name": "react-use-my-hook",
-    "version": "0.0.1",
---  "description": "<description>",
-++  "description": "A react hook package",
-    "main": ".dist/index.js",
-    "types": ".dist/index.d.ts",
-    "files": [
-      ".dist"
-    ],
-    "keywords": [
-      "react",
---    "hook"
-++    "hook",
-++    "your-keyword"
-    ],
---  "author": "<author name>",
-++  "author": "John",
-    "license": "MIT",
-    "peerDependencies": {
-      "react": ">=16.8.0",
-      "react-dom": ">=16.8.0"
-    },
-    "devDependencies": {
-      "@testing-library/dom": "^10.4.0",
-      "@testing-library/jest-dom": "^6.6.3",
-      "@testing-library/react": "^16.1.0",
-      "@types/react": ">=16.8.0",
-      "@types/react-dom": ">=16.8.0",
-      "happy-dom": "^16.5.3",
-      "react": ">=16.8.0",
-      "react-dom": ">=16.8.0",
-      "tsup": "^8.0.2",
-      "typescript": "^5.4.5",
-      "typescript": "^5.4.5",
-      "vitest": "^2.1.8"
-    },
-    "repository": {
-      "type": "git",
---    "url": "<your repo url>"
-++    "url": "https://github.com/john/react-use-my-hook.git"
-    },
-    "scripts": {
-      "test": "vitest",
-      "build": "tsup"
+### yarn
+
+```bash
+yarn add @domeadev/tiny-parser
+```
+
+### pnpm
+
+```bash
+pnpm add @domeadev/tiny-parser
+```
+
+## Features
+
+- 🪶 **Lightweight**: Small footprint, zero dependencies
+- 🔧 **Flexible**: Define custom processors to handle any text format
+- 🧩 **Composable**: Mix and match processors for complex parsing
+- 🦺 **Type-safe**: Written in TypeScript with strong typing
+- 🧠 **Smart fallbacks**: Handles unparsed content gracefully
+
+## Usage
+
+```typescript
+import { parse, type BaseToken, type Processor } from "@domeadev/tiny-parser";
+
+// Define your custom token type
+interface NumberToken extends BaseToken {
+  type: "number";
+  value: number;
+}
+
+// Create a processor for numbers
+const numberProcessor: Processor<NumberToken> = {
+  start: (src) => {
+    const match = src.match(/^\d+/);
+    return match ? 0 : -1;
+  },
+  tokenizer: (src) => {
+    const match = src.match(/^(\d+)/);
+    if (match) {
+      return {
+        type: "number",
+        raw: match[0],
+        value: parseInt(match[0], 10),
+      };
     }
-  }
+    return null;
+  },
+};
 
+// Parse some text
+const tokens = parse("123 abc", [numberProcessor]);
+console.log(tokens);
+/*
+[
+  { type: 'number', raw: '123', value: 123 },
+  { type: '__FALLBACK__', raw: ' abc' }
+]
+*/
 ```
 
-## Build
+## API
 
-```bash
-pnpm build
+### `parse<T extends BaseToken>(input: string, processors: Processor<T>[]): (T | FallbackToken)[]`
+
+Parses the input string using the provided processors and returns an array of tokens.
+
+- `input`: The string to parse
+- `processors`: An array of processors to use for parsing
+- Returns: An array of tokens (either custom tokens or fallback tokens)
+
+### `BaseToken` interface
+
+```typescript
+interface BaseToken {
+  type: string;
+  raw: string;
+}
 ```
 
-## Test
+### `FallbackToken` interface
 
-```bash
-pnpm test
+```typescript
+interface FallbackToken extends BaseToken {
+  type: "__FALLBACK__";
+}
 ```
 
-## Publish
+### `Processor<T>` interface
 
-Add a [github secret](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions) `NPM_PUBLISH_TOKEN` with your [npm access token](https://docs.npmjs.com/about-access-tokens).
+```typescript
+interface Processor<T extends BaseToken = FallbackToken> {
+  start: (src: string) => number;
+  tokenizer: (src: string) => T | null | undefined;
+}
+```
 
-![secrets and variables](media/image.png)
+- `start`: Function that returns the position where this processor should start parsing, or `-1` if it can't handle the input
+- `tokenizer`: Function that converts a portion of the input into a token, or returns null/undefined if parsing fails
 
-Draft a new release on github, then the github actions will publish the package to npm.
+### Utility Functions
+
+- `isToken(token: any): token is BaseToken`: Checks if an object is a valid token
+- `isFallbackToken(token: any): token is FallbackToken`: Checks if a token is a fallback token
+- `createFallbackToken(raw: string): FallbackToken`: Creates a new fallback token
+
+## Examples
+
+### Parsing a Simple Programming Language
+
+```typescript
+import { parse, type BaseToken, type Processor } from "@domeadev/tiny-parser";
+
+// Define token types
+interface KeywordToken extends BaseToken {
+  type: "keyword";
+}
+
+interface IdentifierToken extends BaseToken {
+  type: "identifier";
+}
+
+interface NumberToken extends BaseToken {
+  type: "number";
+  value: number;
+}
+
+// Create processors
+const keywordProcessor: Processor<KeywordToken> = {
+  start: (src) => {
+    const match = src.match(/^(if|else|while|for)/);
+    return match ? 0 : -1;
+  },
+  tokenizer: (src) => {
+    const match = src.match(/^(if|else|while|for)/);
+    if (match) {
+      return { type: "keyword", raw: match[0] };
+    }
+    return null;
+  },
+};
+
+const identifierProcessor: Processor<IdentifierToken> = {
+  start: (src) => {
+    const match = src.match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
+    return match ? 0 : -1;
+  },
+  tokenizer: (src) => {
+    const match = src.match(/^([a-zA-Z_][a-zA-Z0-9_]*)/);
+    if (match) {
+      return { type: "identifier", raw: match[0] };
+    }
+    return null;
+  },
+};
+
+const numberProcessor: Processor<NumberToken> = {
+  start: (src) => {
+    const match = src.match(/^\d+/);
+    return match ? 0 : -1;
+  },
+  tokenizer: (src) => {
+    const match = src.match(/^(\d+)/);
+    if (match) {
+      return {
+        type: "number",
+        raw: match[0],
+        value: parseInt(match[0], 10),
+      };
+    }
+    return null;
+  },
+};
+
+// Parse some code
+const tokens = parse("if count > 10", [
+  keywordProcessor,
+  identifierProcessor,
+  numberProcessor,
+]);
+
+console.log(tokens);
+/*
+[
+  { type: 'keyword', raw: 'if' },
+  { type: '__FALLBACK__', raw: ' ' },
+  { type: 'identifier', raw: 'count' },
+  { type: '__FALLBACK__', raw: ' > ' },
+  { type: 'number', raw: '10', value: 10 }
+]
+*/
+```
+
+## License
+
+MIT © [domeafavour](https://github.com/domeafavour)
